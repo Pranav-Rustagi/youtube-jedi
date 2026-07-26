@@ -1,6 +1,6 @@
 {
   "name": "youtube-jedi",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "description": "CLI app to download youtube videos and playlists with ease",
   "main": "bin/index.js",
   "bin": {
@@ -31,12 +31,15 @@
     "youtube-playlist-downloader",
     "youtube-video-downloader"
   ],
+  "engines": {
+    "node": ">=18"
+  },
   "author": "Pranav Rustagi",
   "license": "MIT",
   "dependencies": {
+    "@distube/ytdl-core": "^4.16.12",
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "fluent-ffmpeg": "^2.1.2",
-    "puppeteer": "^21.0.3",
-    "ytdl-core": "^4.10.0"
+    "puppeteer": "^21.0.3"
   }
 }

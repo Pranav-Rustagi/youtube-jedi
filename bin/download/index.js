@@ -80,10 +80,9 @@ const downloadVideo = async (url, options, directoryName) => {
         }
 
         await new Promise((resolve, reject) => {
-            const audioStream = ytdl(url, { format: audioOnlyFormat }).on("error", (err) => {
-                fs.unlinkSync(filename);
-                reject(err);
-                throw new Error("DOWNLOAD_FAILED");
+            const audioStream = ytdl(url, { format: audioOnlyFormat }).on("error", () => {
+                if (fs.existsSync(filename)) fs.unlinkSync(filename);
+                reject(new Error("DOWNLOAD_FAILED"));
             }).on("progress", (_, downloaded, total) => {
                 plotProgress(downloaded / total * 100);
             }).on("end", () => {
@@ -100,10 +99,9 @@ const downloadVideo = async (url, options, directoryName) => {
                     .noVideo()
                     .toFormat("mp3")
                     .save(`${title}.mp3`)
-                    .on("error", (err) => {
-                        fs.unlinkSync(filename);
-                        reject(err);
-                        throw new Error("DOWNLOAD_FAILED");
+                    .on("error", () => {
+                        if (fs.existsSync(filename)) fs.unlinkSync(filename);
+                        reject(new Error("DOWNLOAD_FAILED"));
                     }).on("progress", () => {
                         process.stdout.write("\r\x1B[?25l");
                         process.stdout.write("Processing...");
@@ -132,10 +130,9 @@ const downloadVideo = async (url, options, directoryName) => {
     if (audioVideoFormat !== undefined) {
         await new Promise((resolve, reject) => {
             const stream = ytdl(url, { format: audioVideoFormat })
-                .on("error", (err) => {
-                    console.error(`\n${ColorLog.error("Error downloading video!!!", true)} 😫\n`);
-                    fs.unlinkSync(newFileName);
-                    reject(err);
+                .on("error", () => {
+                    if (fs.existsSync(newFileName)) fs.unlinkSync(newFileName);
+                    reject(new Error("DOWNLOAD_FAILED"));
                 }).on("progress", (_, downloaded, total) => {
                     plotProgress(downloaded / total * 100);
 
@@ -168,10 +165,9 @@ const downloadVideo = async (url, options, directoryName) => {
 
     await new Promise((resolve, reject) => {
         const videoStream = ytdl(url, { format: videoOnlyFormat })
-            .on("error", (err) => {
-                fs.unlinkSync(videoOnlyFile);
-                reject(err);
-                throw new Error("DOWNLOAD_FAILED");
+            .on("error", () => {
+                if (fs.existsSync(videoOnlyFile)) fs.unlinkSync(videoOnlyFile);
+                reject(new Error("DOWNLOAD_FAILED"));
             }).on("progress", (_, downloaded, total) => {
                 plotProgress(downloaded / total * 50);
             }).on("end", () => {
@@ -180,16 +176,14 @@ const downloadVideo = async (url, options, directoryName) => {
     });
 
     await new Promise((resolve, reject) => {
-        const audioStream = ytdl(url, { format: audioOnlyFormat }).on("error", (err) => {
-            fs.unlinkSync(audioOnlyFile);
-            console.log(err);
-            reject(err);
-            throw new Error("DOWNLOAD_FAILED");
+        const audioStream = ytdl(url, { format: audioOnlyFormat }).on("error", () => {
+            if (fs.existsSync(audioOnlyFile)) fs.unlinkSync(audioOnlyFile);
+            reject(new Error("DOWNLOAD_FAILED"));
         }).on("progress", (_, downloaded, total) => {
             plotProgress(50 + (downloaded / total * 50));
         }).on("end", () => {
             resolve(audioStream);
-        }).pipe(fs.createWriteStream(audioOnlyFile));;
+        }).pipe(fs.createWriteStream(audioOnlyFile));
     });
 
     process.stdout.write("\n\n");
@@ -201,12 +195,10 @@ const downloadVideo = async (url, options, directoryName) => {
             .outputOptions(["-c:v libx264", "-c:a aac", "-map 0:v:0", "-map 1:a:0"])
             .format("mp4")
             .save(newFileName)
-            .on("error", (err) => {
-                fs.unlinkSync(videoOnlyFile);
-                fs.unlinkSync(audioOnlyFile);
-                console.log(err);
-                reject(err);
-                throw new Error("DOWNLOAD_FAILED");
+            .on("error", () => {
+                if (fs.existsSync(videoOnlyFile)) fs.unlinkSync(videoOnlyFile);
+                if (fs.existsSync(audioOnlyFile)) fs.unlinkSync(audioOnlyFile);
+                reject(new Error("DOWNLOAD_FAILED"));
             }).on("progress", () => {
                 process.stdout.write("\r\x1B[?25l");
                 process.stdout.write("Processing...");

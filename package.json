@@ -1,6 +1,6 @@
 {
   "name": "youtube-jedi",
-  "version": "1.2.7",
+  "version": "1.2.8",
   "description": "CLI app to download youtube videos and playlists with ease",
   "main": "bin/index.js",
   "bin": {
@@ -11,7 +11,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git://github.com/Pranav-Rustagi/youtube-jedi.git"
+    "url": "git+https://github.com/Pranav-Rustagi/youtube-jedi.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Pranav-Rustagi/youtube-jedi/issues"
   },
   "homepage": "https://github.com/Pranav-Rustagi/youtube-jedi",
   "keywords": [

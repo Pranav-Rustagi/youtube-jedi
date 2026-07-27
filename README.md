@@ -1,5 +1,9 @@
 # youtube-jedi
 
+[![npm version](https://img.shields.io/npm/v/youtube-jedi.svg)](https://www.npmjs.com/package/youtube-jedi)
+[![npm downloads](https://img.shields.io/npm/dm/youtube-jedi.svg)](https://www.npmjs.com/package/youtube-jedi)
+[![license](https://img.shields.io/npm/l/youtube-jedi.svg)](LICENSE.md)
+
 ## Description
 **youtube-jedi** is a command line interface (CLI) tool for downloading Youtube videos and playlists directly from your terminal. 
 

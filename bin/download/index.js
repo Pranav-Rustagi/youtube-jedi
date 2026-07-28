@@ -7,6 +7,25 @@ const { ColorLog, getFileName, getUserInput, getAvailableFormats, plotProgress }
 
 ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
+const HIGH_WATER_MARK = 1 << 25; // 32MB stream buffer, avoids backpressure stalls vs Node's 16KB default
+
+const safeUnlink = (file) => {
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+};
+
+const downloadStream = (url, format, filepath, onProgress) => {
+    return new Promise((resolve, reject) => {
+        ytdl(url, { format, highWaterMark: HIGH_WATER_MARK })
+            .on("error", () => {
+                safeUnlink(filepath);
+                reject(new Error("DOWNLOAD_FAILED"));
+            }).on("progress", (_, downloaded, total) => {
+                onProgress(downloaded / total * 100);
+            }).on("end", resolve)
+            .pipe(fs.createWriteStream(filepath));
+    });
+};
+
 const fetchVideoInfo = async (url) => {
     try {
         const videoId = ytdl.getURLVideoID(url);
@@ -79,16 +98,7 @@ const downloadVideo = async (url, options, directoryName) => {
             filename = `${directoryName}/${filename}`;
         }
 
-        await new Promise((resolve, reject) => {
-            const audioStream = ytdl(url, { format: audioOnlyFormat }).on("error", () => {
-                if (fs.existsSync(filename)) fs.unlinkSync(filename);
-                reject(new Error("DOWNLOAD_FAILED"));
-            }).on("progress", (_, downloaded, total) => {
-                plotProgress(downloaded / total * 100);
-            }).on("end", () => {
-                resolve(audioStream);
-            }).pipe(fs.createWriteStream(filename));
-        });
+        await downloadStream(url, audioOnlyFormat, filename, plotProgress);
 
         if (toConvert) {
             process.stdout.write("\n\nProcessing...");
@@ -100,7 +110,7 @@ const downloadVideo = async (url, options, directoryName) => {
                     .toFormat("mp3")
                     .save(`${title}.mp3`)
                     .on("error", () => {
-                        if (fs.existsSync(filename)) fs.unlinkSync(filename);
+                        safeUnlink(filename);
                         reject(new Error("DOWNLOAD_FAILED"));
                     }).on("progress", () => {
                         process.stdout.write("\r\x1B[?25l");
@@ -128,19 +138,8 @@ const downloadVideo = async (url, options, directoryName) => {
     }
 
     if (audioVideoFormat !== undefined) {
-        await new Promise((resolve, reject) => {
-            const stream = ytdl(url, { format: audioVideoFormat })
-                .on("error", () => {
-                    if (fs.existsSync(newFileName)) fs.unlinkSync(newFileName);
-                    reject(new Error("DOWNLOAD_FAILED"));
-                }).on("progress", (_, downloaded, total) => {
-                    plotProgress(downloaded / total * 100);
-
-                }).on("end", () => {
-                    process.stdout.write("\n\nDownload complete!!!");
-                    resolve(stream);
-                }).pipe(fs.createWriteStream(newFileName));;
-        });
+        await downloadStream(url, audioVideoFormat, newFileName, plotProgress);
+        process.stdout.write("\n\nDownload complete!!!");
         return;
     }
 
@@ -163,28 +162,19 @@ const downloadVideo = async (url, options, directoryName) => {
         audioOnlyFile = `${directoryName}/${audioOnlyFile}`;
     }
 
-    await new Promise((resolve, reject) => {
-        const videoStream = ytdl(url, { format: videoOnlyFormat })
-            .on("error", () => {
-                if (fs.existsSync(videoOnlyFile)) fs.unlinkSync(videoOnlyFile);
-                reject(new Error("DOWNLOAD_FAILED"));
-            }).on("progress", (_, downloaded, total) => {
-                plotProgress(downloaded / total * 50);
-            }).on("end", () => {
-                resolve(videoStream);
-            }).pipe(fs.createWriteStream(videoOnlyFile));
-    });
+    let videoPercent = 0, audioPercent = 0;
+    const plotCombinedProgress = () => plotProgress((videoPercent + audioPercent) / 2);
 
-    await new Promise((resolve, reject) => {
-        const audioStream = ytdl(url, { format: audioOnlyFormat }).on("error", () => {
-            if (fs.existsSync(audioOnlyFile)) fs.unlinkSync(audioOnlyFile);
-            reject(new Error("DOWNLOAD_FAILED"));
-        }).on("progress", (_, downloaded, total) => {
-            plotProgress(50 + (downloaded / total * 50));
-        }).on("end", () => {
-            resolve(audioStream);
-        }).pipe(fs.createWriteStream(audioOnlyFile));
-    });
+    await Promise.all([
+        downloadStream(url, videoOnlyFormat, videoOnlyFile, (percent) => {
+            videoPercent = percent;
+            plotCombinedProgress();
+        }),
+        downloadStream(url, audioOnlyFormat, audioOnlyFile, (percent) => {
+            audioPercent = percent;
+            plotCombinedProgress();
+        })
+    ]);
 
     process.stdout.write("\n\n");
 
@@ -196,8 +186,8 @@ const downloadVideo = async (url, options, directoryName) => {
             .format("mp4")
             .save(newFileName)
             .on("error", () => {
-                if (fs.existsSync(videoOnlyFile)) fs.unlinkSync(videoOnlyFile);
-                if (fs.existsSync(audioOnlyFile)) fs.unlinkSync(audioOnlyFile);
+                safeUnlink(videoOnlyFile);
+                safeUnlink(audioOnlyFile);
                 reject(new Error("DOWNLOAD_FAILED"));
             }).on("progress", () => {
                 process.stdout.write("\r\x1B[?25l");

@@ -7,6 +7,16 @@ const { displayVideoInfo, downloadVideo, displayPlaylistInfo, downloadPlaylist }
 (async () => {
     try {
         process.env["YTDL_NO_UPDATE"] = true;
+        process.env["YTDL_NO_DEBUG_FILE"] = true;
+
+        // @distube/ytdl-core's debug-file-disabled path dumps the entire player
+        // script into this warning instead of a filename (library bug) - drop these.
+        const originalWarn = console.warn;
+        console.warn = (...args) => {
+            if (typeof args[0] === "string" && (args[0].includes("ytdl-core/issues/144") || args[0].includes("Debug file saving is disabled"))) return;
+            originalWarn(...args);
+        };
+
         process.stdout.write("\x1B[?25l");
 
         await checkForUpdate();

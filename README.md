@@ -1,85 +1,83 @@
 # youtube-jedi
 
-## Description
-**youtube-jedi** is a command line interface (CLI) tool for downloading Youtube videos and playlists directly from your terminal. 
+[![npm version](https://img.shields.io/npm/v/youtube-jedi.svg)](https://www.npmjs.com/package/youtube-jedi)
+[![npm downloads](https://img.shields.io/npm/dm/youtube-jedi.svg)](https://www.npmjs.com/package/youtube-jedi)
+[![license](https://img.shields.io/npm/l/youtube-jedi.svg)](LICENSE.md)
 
-From downloading a single video to downloading a whole playlist alongside configuring options of downloads, **youtube-jedi** has got you covered!
+Download YouTube videos and playlists straight from your terminal — pick a quality, pull audio-only, or grab a whole playlist in one command.
 
+## Quick start
+
+```bash
+npm i -g youtube-jedi
+jedi video <video-url>
+```
+
+That's it — you'll be prompted for a quality, and the download starts.
+
+## Features
+- Single videos or full playlists, one command either way
+- Preview details (title, views, upload date, video count) before committing to a download
+- Pick an exact resolution, or get prompted interactively
+- Audio-only extraction with automatic mp3 conversion — ffmpeg is bundled, nothing else to install
+
+## Requirements
+- Node.js 18 or later
 
 ## Installation
 
-**For NPM:**
 ```bash
 npm i -g youtube-jedi
 ```
 
-**For Yarn:**
 ```bash
 yarn global add youtube-jedi
 ```
 
 ## Usage
-- **View details of a youtube video**
 
-    ```
+- **Preview before downloading**
+    ```bash
     jedi video --info <video-url>
-    ```
-
-- **View details of a youtube playlist**
-
-    ```
     jedi playlist --info <playlist-url>
     ```
 
-- **Download a youtube video**
-
-    ```
+- **Download**
+    ```bash
     jedi video <video-url>
-    ```
-
-- **Download a youtube playlist**
-
-    ```
     jedi playlist <playlist-url>
     ```
 
-- **Download a youtube video with a specific quality**
-
-    ```
+- **Download at a specific quality**
+    ```bash
     jedi video --quality=<quality> <video-url>
-    ```
-
-- **Download a youtube playlist with a specific quality**
-
-    ```
     jedi playlist --quality=<quality> <playlist-url>
     ```
-- **Download youtube video as audio**
 
-    ```
+- **Audio only**
+    ```bash
     jedi video --audioonly <video-url>
-    ```
-
-- **Download youtube playlist videos as audios**
-
-    ```
     jedi playlist --audioonly <playlist-url>
     ```
 
-- **View help**
-
-    ```
+- **Help & version** (standalone, no url needed)
+    ```bash
     jedi --help
+    jedi --version
     ```
 
-## youtube-jedi options
+## Options
 
-| Option | Alias | Use | Command syntax |
+| Option | Alias | Use | Syntax |
 | ---- | ------- | ---- | ---- |
-| --info | -i | View details of a youtube video/playlist | jedi [video/playlist] --info \<url\> |
-| --quality | -q | Download a youtube video/playlist with a specific quality | jedi [video/playlist] --quality=\<quality\> \<url\> |
-| --audioonly | -ao | Download youtube video/playlist as audio/s | jedi [video/playlist] --audioonly \<url\> |
-| --help | -h | View help | jedi --help |
+| `--info` | `-i` | Preview video/playlist details | `jedi [video/playlist] --info <url>` |
+| `--quality` | `-q` | Download at a specific resolution | `jedi [video/playlist] --quality=<quality> <url>` |
+| `--audioonly` | `-ao` | Download audio only, converted to mp3 | `jedi [video/playlist] --audioonly <url>` |
+| `--help` | `-h` | Show usage help | `jedi --help` |
+| `--version` | `-v` | Show installed version | `jedi --version` |
+
+## Issues & Contributing
+Found a bug or have a feature request? [Open an issue](https://github.com/Pranav-Rustagi/youtube-jedi/issues). PRs are welcome.
 
 ## License
 [MIT](https://choosealicense.com/licenses/mit/)

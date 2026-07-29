@@ -46,11 +46,17 @@ const scrapePlaylist = async (url) => {
             const videoViewSelector = `${videoBlockSelector} #video-info > span:nth-child(1)`;
             const videoAddedTimeSelector = `${videoBlockSelector} #video-info > span:nth-child(3)`;
 
-            const videoData = { SNo: i };
-            videoData.title = await getText(page, videoTitleSelector);
-            videoData.url = await getUrl(page, videoTitleSelector);
-            videoData.viewCount = await getText(page, videoViewSelector);
-            videoData.uploaded = await getText(page, videoAddedTimeSelector);
+            await page.waitForSelector(videoTitleSelector);
+            const videoData = await page.evaluate((titleSelector, viewSelector, timeSelector) => {
+                const titleEl = document.querySelector(titleSelector);
+                return {
+                    title: titleEl.innerText,
+                    url: titleEl.href,
+                    viewCount: document.querySelector(viewSelector)?.innerText,
+                    uploaded: document.querySelector(timeSelector)?.innerText,
+                };
+            }, videoTitleSelector, videoViewSelector, videoAddedTimeSelector);
+            videoData.SNo = i;
 
             playlistData.videos.push(videoData);
         }

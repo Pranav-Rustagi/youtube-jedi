@@ -29,9 +29,10 @@ const cleanupActiveFiles = () => {
 
 const downloadStream = (url, format, filepath, onProgress) => {
     activeFiles.add(filepath);
-    let stream, destination;
+    let stream, destination, settled = false;
     const promise = new Promise((resolve, reject) => {
         const fail = () => {
+            settled = true;
             stream.destroy();
             destination.destroy();
             safeUnlink(filepath);
@@ -47,6 +48,7 @@ const downloadStream = (url, format, filepath, onProgress) => {
 
         destination = fs.createWriteStream(filepath);
         destination.on("error", fail).on("finish", () => {
+            settled = true;
             activeFiles.delete(filepath);
             resolve();
         });
@@ -54,7 +56,10 @@ const downloadStream = (url, format, filepath, onProgress) => {
         stream.pipe(destination);
     });
     // Best-effort: stop this stream early if its sibling (combined video+audio download) fails.
-    promise.cancel = () => stream.destroy(new Error("cancelled"));
+    // No-op once already settled, so cancelling a finished/failed sibling can't trigger a stray destroy().
+    promise.cancel = () => {
+        if (!settled) stream.destroy(new Error("cancelled"));
+    };
     return promise;
 };
 
@@ -246,11 +251,11 @@ const downloadVideo = async (url, options, directoryName) => {
         throw err;
     }
 
-    process.stdout.write("\n\n");
-
     activeFiles.add(videoOnlyFile);
     activeFiles.add(audioOnlyFile);
     activeFiles.add(newFileName);
+
+    process.stdout.write("\n\n");
 
     await new Promise((resolve, reject) => {
         const command = ffmpeg()

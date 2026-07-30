@@ -2,7 +2,13 @@
 
 const moduleData = require("../package.json");
 const { parseArgv, checkForUpdate, showHelp, ColorLog } = require("./utilities");
-const { displayVideoInfo, downloadVideo, displayPlaylistInfo, downloadPlaylist } = require("./download");
+const { displayVideoInfo, downloadVideo, displayPlaylistInfo, downloadPlaylist, cleanupActiveFiles } = require("./download");
+
+process.on("SIGINT", () => {
+    cleanupActiveFiles();
+    process.stdout.write("\n\x1B[?25h");
+    process.exit(130);
+});
 
 (async () => {
     try {

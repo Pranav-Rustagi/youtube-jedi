@@ -13,16 +13,28 @@ const safeUnlink = (file) => {
     if (fs.existsSync(file)) fs.unlinkSync(file);
 };
 
+// Files currently being written, so an interrupt (Ctrl+C) can clean up partial output.
+const activeFiles = new Set();
+
+const cleanupActiveFiles = () => {
+    for (const file of activeFiles) safeUnlink(file);
+    activeFiles.clear();
+};
+
 const downloadStream = (url, format, filepath, onProgress) => {
+    activeFiles.add(filepath);
     return new Promise((resolve, reject) => {
         ytdl(url, { format, highWaterMark: HIGH_WATER_MARK })
             .on("error", () => {
                 safeUnlink(filepath);
+                activeFiles.delete(filepath);
                 reject(new Error("DOWNLOAD_FAILED"));
             }).on("progress", (_, downloaded, total) => {
                 onProgress(downloaded, total);
-            }).on("end", resolve)
-            .pipe(fs.createWriteStream(filepath));
+            }).on("end", () => {
+                activeFiles.delete(filepath);
+                resolve();
+            }).pipe(fs.createWriteStream(filepath));
     });
 };
 
@@ -96,8 +108,8 @@ const downloadVideo = async (url, options, directoryName) => {
 
         const toConvert = audioOnlyFormat?.container !== "mp3";
         let filename = `${title}.${audioOnlyFormat.container}`;
-        
-        if(toConvert) {
+
+        if (toConvert) {
             filename = `.jedi${filename}`;
         }
 
@@ -111,14 +123,19 @@ const downloadVideo = async (url, options, directoryName) => {
         if (toConvert) {
             process.stdout.write("\n\nProcessing...");
 
+            const mp3File = `${title}.mp3`;
+            activeFiles.add(mp3File);
+
             await new Promise((resolve, reject) => {
                 const command = ffmpeg()
                     .input(filename)
                     .noVideo()
                     .toFormat("mp3")
-                    .save(`${title}.mp3`)
+                    .save(mp3File)
                     .on("error", () => {
                         safeUnlink(filename);
+                        safeUnlink(mp3File);
+                        activeFiles.delete(mp3File);
                         reject(new Error("DOWNLOAD_FAILED"));
                     }).on("progress", () => {
                         process.stdout.write("\r\x1B[?25l");
@@ -127,6 +144,7 @@ const downloadVideo = async (url, options, directoryName) => {
                         process.stdout.write("\r\x1B[?25l");
                         process.stdout.write("Cleaning up...");
                         fs.unlinkSync(filename);
+                        activeFiles.delete(mp3File);
                         process.stdout.write("\r\x1B[?25l");
                         process.stdout.write("Download complete!!!");
                         resolve(command);
@@ -193,6 +211,8 @@ const downloadVideo = async (url, options, directoryName) => {
 
     process.stdout.write("\n\n");
 
+    activeFiles.add(newFileName);
+
     await new Promise((resolve, reject) => {
         const command = ffmpeg()
             .input(videoOnlyFile)
@@ -203,6 +223,8 @@ const downloadVideo = async (url, options, directoryName) => {
             .on("error", () => {
                 safeUnlink(videoOnlyFile);
                 safeUnlink(audioOnlyFile);
+                safeUnlink(newFileName);
+                activeFiles.delete(newFileName);
                 reject(new Error("DOWNLOAD_FAILED"));
             }).on("progress", () => {
                 process.stdout.write("\r\x1B[?25l");
@@ -212,6 +234,7 @@ const downloadVideo = async (url, options, directoryName) => {
                 process.stdout.write("Cleaning up...");
                 fs.unlinkSync(videoOnlyFile);
                 fs.unlinkSync(audioOnlyFile);
+                activeFiles.delete(newFileName);
                 process.stdout.write("\r\x1B[?25l");
                 process.stdout.write("Download complete!!!");
                 resolve(command);
@@ -265,5 +288,6 @@ module.exports = {
     displayVideoInfo,
     downloadVideo,
     displayPlaylistInfo,
-    downloadPlaylist
+    downloadPlaylist,
+    cleanupActiveFiles
 };

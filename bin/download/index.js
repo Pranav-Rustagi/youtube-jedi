@@ -13,17 +13,54 @@ const safeUnlink = (file) => {
     if (fs.existsSync(file)) fs.unlinkSync(file);
 };
 
+// Files currently being written, so an interrupt (Ctrl+C) can clean up partial output.
+const activeFiles = new Set();
+
+const cleanupActiveFiles = () => {
+    for (const file of activeFiles) {
+        try {
+            safeUnlink(file);
+        } catch {
+            // best-effort cleanup - one failure shouldn't stop the rest
+        }
+    }
+    activeFiles.clear();
+};
+
 const downloadStream = (url, format, filepath, onProgress) => {
-    return new Promise((resolve, reject) => {
-        ytdl(url, { format, highWaterMark: HIGH_WATER_MARK })
-            .on("error", () => {
-                safeUnlink(filepath);
-                reject(new Error("DOWNLOAD_FAILED"));
-            }).on("progress", (_, downloaded, total) => {
+    activeFiles.add(filepath);
+    let stream, destination, settled = false;
+    const promise = new Promise((resolve, reject) => {
+        const fail = () => {
+            settled = true;
+            stream.destroy();
+            destination.destroy();
+            safeUnlink(filepath);
+            activeFiles.delete(filepath);
+            reject(new Error("DOWNLOAD_FAILED"));
+        };
+
+        stream = ytdl(url, { format, highWaterMark: HIGH_WATER_MARK })
+            .on("error", fail)
+            .on("progress", (_, downloaded, total) => {
                 onProgress(downloaded, total);
-            }).on("end", resolve)
-            .pipe(fs.createWriteStream(filepath));
+            });
+
+        destination = fs.createWriteStream(filepath);
+        destination.on("error", fail).on("finish", () => {
+            settled = true;
+            activeFiles.delete(filepath);
+            resolve();
+        });
+
+        stream.pipe(destination);
     });
+    // Best-effort: stop this stream early if its sibling (combined video+audio download) fails.
+    // No-op once already settled, so cancelling a finished/failed sibling can't trigger a stray destroy().
+    promise.cancel = () => {
+        if (!settled) stream.destroy(new Error("cancelled"));
+    };
+    return promise;
 };
 
 const reportProgress = (startTime, downloaded, total) => {
@@ -96,8 +133,8 @@ const downloadVideo = async (url, options, directoryName) => {
 
         const toConvert = audioOnlyFormat?.container !== "mp3";
         let filename = `${title}.${audioOnlyFormat.container}`;
-        
-        if(toConvert) {
+
+        if (toConvert) {
             filename = `.jedi${filename}`;
         }
 
@@ -111,14 +148,24 @@ const downloadVideo = async (url, options, directoryName) => {
         if (toConvert) {
             process.stdout.write("\n\nProcessing...");
 
+            let mp3File = `${title}.mp3`;
+            if (directoryName !== undefined) {
+                mp3File = `${directoryName}/${mp3File}`;
+            }
+            activeFiles.add(filename);
+            activeFiles.add(mp3File);
+
             await new Promise((resolve, reject) => {
                 const command = ffmpeg()
                     .input(filename)
                     .noVideo()
                     .toFormat("mp3")
-                    .save(`${title}.mp3`)
+                    .save(mp3File)
                     .on("error", () => {
                         safeUnlink(filename);
+                        safeUnlink(mp3File);
+                        activeFiles.delete(filename);
+                        activeFiles.delete(mp3File);
                         reject(new Error("DOWNLOAD_FAILED"));
                     }).on("progress", () => {
                         process.stdout.write("\r\x1B[?25l");
@@ -127,6 +174,8 @@ const downloadVideo = async (url, options, directoryName) => {
                         process.stdout.write("\r\x1B[?25l");
                         process.stdout.write("Cleaning up...");
                         fs.unlinkSync(filename);
+                        activeFiles.delete(filename);
+                        activeFiles.delete(mp3File);
                         process.stdout.write("\r\x1B[?25l");
                         process.stdout.write("Download complete!!!");
                         resolve(command);
@@ -180,16 +229,31 @@ const downloadVideo = async (url, options, directoryName) => {
         if (total > 0) reportProgress(combinedStartTime, downloaded, total);
     };
 
-    await Promise.all([
-        downloadStream(url, videoOnlyFormat, videoOnlyFile, (downloaded, total) => {
-            videoBytes = { downloaded, total };
-            reportCombinedProgress();
-        }),
-        downloadStream(url, audioOnlyFormat, audioOnlyFile, (downloaded, total) => {
-            audioBytes = { downloaded, total };
-            reportCombinedProgress();
-        })
-    ]);
+    const videoDownload = downloadStream(url, videoOnlyFormat, videoOnlyFile, (downloaded, total) => {
+        videoBytes = { downloaded, total };
+        reportCombinedProgress();
+    });
+    const audioDownload = downloadStream(url, audioOnlyFormat, audioOnlyFile, (downloaded, total) => {
+        audioBytes = { downloaded, total };
+        reportCombinedProgress();
+    });
+
+    try {
+        await Promise.all([videoDownload, audioDownload]);
+    } catch (err) {
+        videoDownload.cancel();
+        audioDownload.cancel();
+        await Promise.allSettled([videoDownload, audioDownload]);
+        safeUnlink(videoOnlyFile);
+        safeUnlink(audioOnlyFile);
+        activeFiles.delete(videoOnlyFile);
+        activeFiles.delete(audioOnlyFile);
+        throw err;
+    }
+
+    activeFiles.add(videoOnlyFile);
+    activeFiles.add(audioOnlyFile);
+    activeFiles.add(newFileName);
 
     process.stdout.write("\n\n");
 
@@ -203,6 +267,10 @@ const downloadVideo = async (url, options, directoryName) => {
             .on("error", () => {
                 safeUnlink(videoOnlyFile);
                 safeUnlink(audioOnlyFile);
+                safeUnlink(newFileName);
+                activeFiles.delete(videoOnlyFile);
+                activeFiles.delete(audioOnlyFile);
+                activeFiles.delete(newFileName);
                 reject(new Error("DOWNLOAD_FAILED"));
             }).on("progress", () => {
                 process.stdout.write("\r\x1B[?25l");
@@ -212,6 +280,9 @@ const downloadVideo = async (url, options, directoryName) => {
                 process.stdout.write("Cleaning up...");
                 fs.unlinkSync(videoOnlyFile);
                 fs.unlinkSync(audioOnlyFile);
+                activeFiles.delete(videoOnlyFile);
+                activeFiles.delete(audioOnlyFile);
+                activeFiles.delete(newFileName);
                 process.stdout.write("\r\x1B[?25l");
                 process.stdout.write("Download complete!!!");
                 resolve(command);
@@ -265,5 +336,6 @@ module.exports = {
     displayVideoInfo,
     downloadVideo,
     displayPlaylistInfo,
-    downloadPlaylist
+    downloadPlaylist,
+    cleanupActiveFiles
 };

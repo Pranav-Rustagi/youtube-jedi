@@ -20,10 +20,17 @@ const downloadStream = (url, format, filepath, onProgress) => {
                 safeUnlink(filepath);
                 reject(new Error("DOWNLOAD_FAILED"));
             }).on("progress", (_, downloaded, total) => {
-                onProgress(downloaded / total * 100);
+                onProgress(downloaded, total);
             }).on("end", resolve)
             .pipe(fs.createWriteStream(filepath));
     });
+};
+
+const reportProgress = (startTime, downloaded, total) => {
+    const elapsedSeconds = (Date.now() - startTime) / 1000;
+    const speed = elapsedSeconds > 0 ? downloaded / elapsedSeconds : 0;
+    const eta = speed > 0 ? (total - downloaded) / speed : 0;
+    plotProgress(downloaded / total * 100, speed, eta);
 };
 
 const fetchVideoInfo = async (url) => {
@@ -98,7 +105,8 @@ const downloadVideo = async (url, options, directoryName) => {
             filename = `${directoryName}/${filename}`;
         }
 
-        await downloadStream(url, audioOnlyFormat, filename, plotProgress);
+        const audioStartTime = Date.now();
+        await downloadStream(url, audioOnlyFormat, filename, (downloaded, total) => reportProgress(audioStartTime, downloaded, total));
 
         if (toConvert) {
             process.stdout.write("\n\nProcessing...");
@@ -138,7 +146,8 @@ const downloadVideo = async (url, options, directoryName) => {
     }
 
     if (audioVideoFormat !== undefined) {
-        await downloadStream(url, audioVideoFormat, newFileName, plotProgress);
+        const startTime = Date.now();
+        await downloadStream(url, audioVideoFormat, newFileName, (downloaded, total) => reportProgress(startTime, downloaded, total));
         process.stdout.write("\n\nDownload complete!!!");
         return;
     }
@@ -162,17 +171,23 @@ const downloadVideo = async (url, options, directoryName) => {
         audioOnlyFile = `${directoryName}/${audioOnlyFile}`;
     }
 
-    let videoPercent = 0, audioPercent = 0;
-    const plotCombinedProgress = () => plotProgress((videoPercent + audioPercent) / 2);
+    const combinedStartTime = Date.now();
+    let videoBytes = { downloaded: 0, total: 0 };
+    let audioBytes = { downloaded: 0, total: 0 };
+    const reportCombinedProgress = () => {
+        const downloaded = videoBytes.downloaded + audioBytes.downloaded;
+        const total = videoBytes.total + audioBytes.total;
+        if (total > 0) reportProgress(combinedStartTime, downloaded, total);
+    };
 
     await Promise.all([
-        downloadStream(url, videoOnlyFormat, videoOnlyFile, (percent) => {
-            videoPercent = percent;
-            plotCombinedProgress();
+        downloadStream(url, videoOnlyFormat, videoOnlyFile, (downloaded, total) => {
+            videoBytes = { downloaded, total };
+            reportCombinedProgress();
         }),
-        downloadStream(url, audioOnlyFormat, audioOnlyFile, (percent) => {
-            audioPercent = percent;
-            plotCombinedProgress();
+        downloadStream(url, audioOnlyFormat, audioOnlyFile, (downloaded, total) => {
+            audioBytes = { downloaded, total };
+            reportCombinedProgress();
         })
     ]);
 

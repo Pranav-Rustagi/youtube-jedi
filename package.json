@@ -1,11 +1,14 @@
 {
   "name": "youtube-jedi",
-  "version": "1.2.11",
-  "description": "CLI app to download youtube videos and playlists with ease",
+  "version": "1.2.12",
+  "description": "CLI to download YouTube videos and playlists with quality selection and audio extraction",
   "main": "bin/index.js",
   "bin": {
     "jedi": "bin/index.js"
   },
+  "files": [
+    "bin"
+  ],
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -21,11 +24,15 @@
     "nodejs",
     "javascript",
     "cli",
+    "cli-app",
+    "cli-tool",
     "youtube",
     "downloader",
-    "cmd",
     "terminal",
+    "ffmpeg",
     "youtube-dl",
+    "yt-dlp-alternative",
+    "yt-downloader",
     "ytdl",
     "ytdl-core",
     "videos",

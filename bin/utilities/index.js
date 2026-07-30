@@ -138,13 +138,29 @@ const checkForUpdate = async () => {
 }
 
 
-const plotProgress = (progress) => {
+const formatSpeed = (bytesPerSecond) => {
+    if (!isFinite(bytesPerSecond) || bytesPerSecond <= 0) return "0 KB/s";
+    const units = ["B", "KB", "MB", "GB"];
+    let value = bytesPerSecond;
+    let unitIndex = 0;
+    while (value >= 1024 && unitIndex < units.length - 1) {
+        value /= 1024;
+        unitIndex++;
+    }
+    return `${value.toFixed(1)} ${units[unitIndex]}/s`;
+}
+
+const formatEta = (seconds) => {
+    if (!isFinite(seconds) || seconds <= 0) return "--:--";
+    const totalSeconds = Math.round(seconds);
+    const mins = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+    const secs = (totalSeconds % 60).toString().padStart(2, "0");
+    return `${mins}:${secs}`;
+}
+
+const plotProgress = (progress, speed = 0, eta = 0) => {
     const done = Math.round(progress);
-    // process.stdout.write("\r\x1B[?25l");
-    // process.stdout.write(ColorLog.label(" ".repeat(done)));
-    // process.stdout.write(ColorLog.bgGray("▒".repeat(100 - done)));
-    // process.stdout.write(ColorLog.bold(` ${progress.toFixed(2)}%`));
-    process.stdout.write(`\r\x1B[?25l${ColorLog.label(" ".repeat(done))}${ColorLog.bgGray("▒".repeat(100 - done))}${ColorLog.bold(` ${progress.toFixed(2)}%`)}`);
+    process.stdout.write(`\r\x1B[?25l${ColorLog.label(" ".repeat(done))}${ColorLog.bgGray("▒".repeat(100 - done))}${ColorLog.bold(` ${progress.toFixed(2)}%  ${formatSpeed(speed)}  ETA ${formatEta(eta)}`)}`);
 }
 
 module.exports = {

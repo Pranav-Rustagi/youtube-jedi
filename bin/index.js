@@ -74,6 +74,10 @@ process.on("SIGINT", () => {
                 console.error(`\n${ColorLog.error("Video unavailable!!!")} 😫\n\n${reason || "This video cannot be played."}`);
                 return;
             }
+            case "VIDEO_INFO_FETCH_FAILED": {
+                console.error(`\n${ColorLog.error("Failed to fetch video info!!!")} 😫\n\n${reason || "Please try again later"}`);
+                return;
+            }
             case "DOWNLOAD_FAILED": {
                 console.error(`\n${ColorLog.error("Download failed due to some reason!!!")} 😫\n\nPlease try again later`);
                 return;

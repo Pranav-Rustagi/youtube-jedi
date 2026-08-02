@@ -67,12 +67,19 @@ const reportProgress = (startTime, downloaded, total) => {
 };
 
 const fetchVideoInfo = async (url) => {
+    let videoId;
     try {
-        const videoId = ytdl.getURLVideoID(url);
-        if (ytdl.validateURL(url) && ytdl.validateID(videoId)) {
-            return await ytdl.getInfo(url);
-        }
+        videoId = ytdl.getURLVideoID(url);
+    } catch {
         throw new Error("INVALID_URL");
+    }
+
+    if (!ytdl.validateURL(url) || !ytdl.validateID(videoId)) {
+        throw new Error("INVALID_URL");
+    }
+
+    try {
+        return await ytdl.getInfo(url);
     } catch (err) {
         if (err.code === "ENOTFOUND") {
             throw new Error("ENOTFOUND");
@@ -83,7 +90,9 @@ const fetchVideoInfo = async (url) => {
             unavailableError.reason = err.message;
             throw unavailableError;
         }
-        throw new Error("INVALID_URL");
+        const fetchError = new Error("VIDEO_INFO_FETCH_FAILED");
+        fetchError.reason = err.message;
+        throw fetchError;
     }
 }
 

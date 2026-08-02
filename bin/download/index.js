@@ -13,16 +13,13 @@ const safeUnlink = (file) => {
     if (fs.existsSync(file)) fs.unlinkSync(file);
 };
 
-// Files currently being written, so an interrupt (Ctrl+C) can clean up partial output.
 const activeFiles = new Set();
 
 const cleanupActiveFiles = () => {
     for (const file of activeFiles) {
         try {
             safeUnlink(file);
-        } catch {
-            // best-effort cleanup - one failure shouldn't stop the rest
-        }
+        } catch {}
     }
     activeFiles.clear();
 };
@@ -55,8 +52,7 @@ const downloadStream = (url, format, filepath, onProgress) => {
 
         stream.pipe(destination);
     });
-    // Best-effort: stop this stream early if its sibling (combined video+audio download) fails.
-    // No-op once already settled, so cancelling a finished/failed sibling can't trigger a stray destroy().
+    // No-op once settled, so cancelling an already-finished sibling stream is safe.
     promise.cancel = () => {
         if (!settled) stream.destroy(new Error("cancelled"));
     };
@@ -74,15 +70,20 @@ const fetchVideoInfo = async (url) => {
     try {
         const videoId = ytdl.getURLVideoID(url);
         if (ytdl.validateURL(url) && ytdl.validateID(videoId)) {
-            const info = await ytdl.getInfo(url);
-            return info;
+            return await ytdl.getInfo(url);
         }
+        throw new Error("INVALID_URL");
     } catch (err) {
         if (err.code === "ENOTFOUND") {
             throw new Error("ENOTFOUND");
-        } else {
-            throw new Error("INVALID_URL");
         }
+        // err.name is just "Error" here - ytdl-core's UnrecoverableError doesn't override it.
+        if (err.constructor.name === "UnrecoverableError") {
+            const unavailableError = new Error("VIDEO_UNAVAILABLE");
+            unavailableError.reason = err.message;
+            throw unavailableError;
+        }
+        throw new Error("INVALID_URL");
     }
 }
 
